@@ -1,0 +1,9 @@
+# Setup
+
+1. Create an Azure resource group and Synapse workspace with ADLS Gen2. The original design uses Canada Central. Create an external lake for warehouse data if needed.
+2. Grant the workspace managed identity appropriate storage access (including filesystem ACLs where applicable). Create linked service `LS_datalake` using managed identity.
+3. Upload both CSVs to a raw folder. Create `DS_rawCSV` with headers, UTF-8 and comma delimiter. Create `DS_parquet` for Bronze. In pipeline `rawIngestion`, configure Copy Data to preserve all 14 source columns. Parameterize the input filename and output batch folder to avoid overwriting earlier batches.
+4. Create `DS_parquetBronze` and `DS_parquetSilver`. In pipeline `dataflow`, add a Mapping Data Flow with source `sourceBronze`. Set Quantity to integer and UnitPrice/TotalAmount to decimal; parse OrderDate with `M/d/yyyy`.
+5. Recreate the pictured steps: `filterLessthan100` (assumed expression `UnitPrice < 100`), `addDomain` (derived column `EmailDomainRaw = split(CustomerEmail, '@')[2]`), `fetchOnlyDomain` (derived column `EmailDomain = lower(trim(EmailDomainRaw))`), and `silverDestination` (Parquet sink). These expressions are proposed equivalents, not exported definitions. Use a separate output path per batch. The example filter retains order 10 only; it is a demonstration, not a full sales warehouse business rule.
+6. Run Copy before the Data Flow using a success dependency. Validate 10 Bronze rows and, with the assumed filter, one Silver row. Verify that the Bronze total is 5600 and the filtered total is 50.
+7. Use serverless SQL to explore the Parquet files. For the planned dedicated SQL pool `SalesDW`, configure external access (`extLake`) and external resources in a script (`ext_resources`). Pause dedicated compute when not in use.
